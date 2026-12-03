@@ -1,0 +1,81 @@
+%% Informe en formato IEEE (IEEEtran) - Tarea 1 Aprendizaje Automatico 2026
+%% Compilable en Overleaf con la plantilla IEEE Conference.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{url}
+\usepackage{multirow}
+
+\begin{document}
+
+\title{Trabajo final: tarificación de un seguro de autos}
+
+\author{\IEEEauthorblockN{ Lucia Coudet}
+\IEEEauthorblockA{\textit{Machine Learning aplicado a la actuaría} \\
+\textit{FCEA–UdelaR}\\
+Montevideo, Uruguay}}
+
+\maketitle
+
+\begin{abstract}
+Este trabajo aborda la estimación de la frecuencia anual de siniestros para la renovación de una tarifa de responsabilidad civil en seguros de autos a partir de una cartera histórica de 45.000 pólizas (34.741,82 años de exposición y 4.210 siniestros, con una frecuencia global ponderada de 0,1212) y su aplicación a 15.000 pólizas nuevas. Primero se realiza el análisis exploratorio y la limpieza de anomalías y valores faltantes evitando filtraciones entre particiones, y se formaliza la frecuencia anual (n siniestros / exposicion) junto con la exposición como peso (sample weight) bajo verosimilitud de Poisson. Mediante validación cruzada con desvío de Poisson ponderado por exposición, se comparan un modelo base de frecuencia media, un árbol de regresión, un random forest y un gradient boosting, seleccionando el modelo con mejor desempeño fuera de muestra para generar las predicciones de la cartera nueva. Finalmente, se analiza la importancia de variables por permutación con desvío de Poisson y por impureza, junto con gráficos de dependencia parcial para los dos predictores más relevantes. SE OBTIENE QUE AGREGAR ACA
+\end{abstract}
+
+\begin{IEEEkeywords}
+Tarificación de seguros de autos, Frecuencia siniestral, Exposición al riesgo, Pérdida de Poisson, Árboles de regresión y gradient boosting, Importancia de variables y dependencia parcial.
+\end{IEEEkeywords}
+
+\section{1. Exploracion y limpieza}
+
+En primer lugar, se verifica que el conjunto de entrenamiento cuenta con 45.000 registros (observaciones) y 14 columnas (atributos), las cuales se detallan a continuación:
+
+\begin{itemize}
+	\item \texttt{id\_poliza}: identificador de la póliza.
+	\item \texttt{exposicion}: años que la póliza estuvo vigente en el período ($1 =$ un año entero).
+	\item \texttt{n\_siniestros}: cantidad de siniestros en el período.
+	\item \texttt{costo\_siniestros}: costo total de esos siniestros, en US\$.
+	\item \texttt{edad\_conductor}: edad del conductor principal, en años.
+	\item \texttt{bonus\_malus}: historial de siniestralidad ($100$ es neutro, menos es mejor y más es peor).
+	\item \texttt{antiguedad\_vehiculo}: años del auto.
+	\item \texttt{potencia\_cv}: potencia del vehículo, en caballos de fuerza.
+	\item \texttt{combustible}: tipo de combustible (\texttt{nafta} o \texttt{diésel}).
+	\item \texttt{uso}: destino del vehículo (\texttt{particular} o \texttt{comercial}).
+	\item \texttt{km\_anuales}: kilómetros por año declarados por el cliente.
+	\item \texttt{departamento}: departamento donde circula el auto.
+	\item \texttt{densidad}: habitantes por $\text{km}^2$ de la zona.
+	\item \texttt{canal\_venta}: canal de comercialización (\texttt{agente}, \texttt{broker} u \texttt{online})[cite: 1, 2].
+\end{itemize}
+
+Se corrobora también que cada fila corresponde a una póliza distinta (45.000 identificadores id poliza únicos y 0 filas duplicadas). Los tipos de datos están definidos de forma razonable según la naturaleza de cada variable: enteros y flotantes para exposiciones, conteos, montos, características numéricas y kilómetros anuales, y cadenas de texto para las variables categóricas (combustible, uso, departamento y canal venta). En la revisión inicial de nulos y cardinalidad, id poliza actúa como clave única, exposicion presenta 1.066 valores distintos (fracciones y múltiplos de año), n siniestros toma 12 valores discretos (0 a 12, sin el 10) y edad conductor muestra 77 valores distintos (reflejando tanto edades habituales como registros atípicos o fuera de rango), mientras que los faltantes se concentran en el atributo km anuales (7.409 nulos, un 16,46%)
+
+La frecuencia observada global utilizando un promedio simple es de $0{,}1242$ siniestros por año y $0{,}1212$ si ponderamos por la exposición, con un $91{,}87\%$ de pólizas sin siniestros ($41.342$ ceros en \texttt{n\_siniestros} y \texttt{costo\_siniestros}), lo que confirma una distribución de conteos fuertemente concentrada en cero y con cola derecha, como es de esperar en este tipo de base de datos.
+
+Por otro lado, la mediana de edad del conductor es 43 años y 45 la edad media. \texttt{Bonus\_malus} tiene mediana $72$ (percentil $99$ en $129$), \texttt{antiguedad\_vehiculo} mediana $6$ años ($0$ a $30$), \texttt{km\_anuales} mediana $12.700$ (sobre $37.591$ no nulos) y \texttt{densidad} es muy asimétrica (mediana $425$, percentil $99$ en $8.083$ y máximo $17.843$). En \texttt{combustible}, \texttt{nafta} concentra cerca del $70\%$ de las pólizas ($31.481$) con una frecuencia ponderada algo menor ($0{,}1168$) que \texttt{diésel} ($0{,}1313$, $13.519$ pólizas). 
+
+Finalmente, los chequeos confirman que no hay siniestros con costo cero ni costos positivos sin siniestros, pero sí anomalías puntuales que justifican la limpieza: $134$ pólizas con \texttt{exposicion} $> 1$ (hasta $3{,}0$), $97$ casos de \texttt{edad\_conductor} fuera de $[18, 100]$ (incluyendo $26$ ceros y máximos de $117$, $150$ y $199$) y $168$ registros de \texttt{potencia\_cv} fuera de $[30, 600]$ (con el valor $9999$ apareciendo ya desde el percentil $99{,}9\%$).
+
+Es importante mencionar que para evitar la fuga de información (data leakage), la base de entrenamiento de $45.000$ pólizas se particionó previamente en entrenamiento ($80\%$) y validación ($20\%$) antes de calcular cualquier estadístico de limpieza. Todos los umbrales empíricos, medias y modas se estimaron exclusivamente sobre el subconjunto de entrenamiento y luego se aplicaron sin modificaciones sobre validación (y sobre la cartera nueva posteriormente para realizar el testeo). 
+
+
+\section{2. Tratamiento de la exposición}
+
+Dado que las pólizas de la cartera no estuvieron vigentes durante el mismo tiempo, modelar directamente el conteo de siniestros ($N_i$) confunde el riesgo intrínseco del asegurado con su período de cobertura. Bajo el supuesto de que $N_i \sim \text{Poisson}(\lambda_i e_i)$, donde $e_i$ es la exposición anualizada (\texttt{exposicion}) y $\lambda_i$ es la frecuencia anual esperada, se define la \textbf{variable respuesta} como $y_i = N_i / e_i$ y los \textbf{pesos} como $w_i = e_i$ (\texttt{sample\_weight = exposicion}). De este modo, cada póliza aporta a la función de pérdida en proporción a su vigencia (una póliza de un mes pesa un doceavo de una anual).
+
+Un ejemplo real del conjunto de entrenamiento muestra por qué no basta con contar siniestros ni promediar sin ponderar: las pólizas \texttt{128980} y \texttt{141783} registraron exactamente $1$ siniestro cada una, pero la primera estuvo vigente apenas $0{,}035$ años (unos $13$ días), implicando una frecuencia observada de $y = 28{,}57$ siniestros/año, mientras que la segunda estuvo vigente $1{,}000$ año completo ($y = 1{,}00$ siniestro/año). Ignorar la exposición trataría ambos casos como equivalentes, y promediar $y_i$ sin pesos sobreponderaría registros de muy baja vigencia. En entrenamiento ($n = 36.000$), el promedio simple de conteos subestima la siniestralidad anual ($0{,}0944$) y el promedio simple de tasas ($0{,}1246$) la sobreestima frente a la frecuencia ponderada $\sum N_i / \sum e_i = 0{,}1228$, valor que minimiza teórica y empíricamente el desvío de Poisson ponderado ($0{,}610715$ frente a $0{,}610740$).
+
+
+\begin{thebibliography}{1}
+\bibitem{schoch}
+D. Schoch, ``football-data,'' repositorio de datos de resultados de fútbol.
+[En línea]. Disponible: \url{https://github.com/schochastics/football-data/tree/master}
+\bibitem{sklearn}
+F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine Learning in Python,''
+\emph{Journal of Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
