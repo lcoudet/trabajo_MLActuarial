@@ -10,6 +10,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage{url}
 \usepackage{multirow}
+\usepackage{hyperref}
 
 \begin{document}
 
@@ -23,7 +24,7 @@ Montevideo, Uruguay}}
 \maketitle
 
 \begin{abstract}
-Este trabajo aborda el problema de la estimación de la frecuencia anual de siniestros para la renovación de una tarifa de responsabilidad civil en seguros de autos a partir de una cartera histórica de 45.000 pólizas (34.741,82 años de exposición y 4.210 siniestros, con una frecuencia global ponderada de 0,1212) y su aplicación a 15.000 pólizas nuevas. Primero se realiza el análisis exploratorio y la limpieza de anomalías y valores faltantes evitando filtraciones entre particiones, y se formaliza la frecuencia anual (n siniestros / exposicion) junto con la exposición como peso (sample weight) bajo verosimilitud de Poisson. Mediante validación cruzada con desvío de Poisson ponderado por exposición, se comparan un modelo base de frecuencia media, un árbol de regresión, un random forest y un gradient boosting, seleccionando el modelo con mejor desempeño fuera de muestra para generar las predicciones de la cartera nueva. Finalmente, se analiza la importancia de variables por permutación con desvío de Poisson y por impureza, junto con gráficos de dependencia parcial para los dos predictores más relevantes. SE OBTIENE QUE AGREGAR ACA
+Este trabajo aborda el problema de la estimación de la frecuencia anual de siniestros necesaria para determinar la renovación de una tarifa de responsabilidad civil en seguros de autos. Se dispone de datos provenientes de una cartera histórica de 45.000 pólizas y su aplicación a 15.000 pólizas nuevas. En primer lugar se realiza el análisis exploratorio de datos y la limpieza de anomalías y valores faltantes evitando filtraciones entre particiones, y se formaliza la frecuencia anual (n siniestros / exposicion) junto con la exposición como peso utilizando la verosimilitud de Poisson. Mediante validación cruzada con desvío de Poisson ponderado por la exposición, se comparan un modelo base de frecuencia media, un árbol de regresión, un random forest y un gradient boosting, seleccionando el modelo con mejor desempeño fuera de muestra para generar las predicciones de la cartera nueva. Finalmente, se analiza la importancia de variables por permutación con desvío de Poisson y por impureza, junto con gráficos de dependencia parcial para los dos predictores más relevantes. El modelo de gradient boosting obtiene el mejor desempeño y concentra su mayor sensibilidad en el historial de bonus-malus y la densidad territorial, mostrando un incremento progresivo con el recargo y una saturación en los niveles más altos de densidad,lo cual va en línea con el comportamiento observado en la exploración y con el solapamiento geográfico entre densidad y departamento.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -53,7 +54,7 @@ La base de datos utilizada como conjunto de entrenamiento cuenta con un total de
 	\item \text{canal\_venta}: canal de comercialización (\text{agente}, \text{broker} u \text{online}).
 \end{itemize}
 
-En primer lugar, se realizó un breve análisis exploratorio de datos utilizando para ello algunos gráficos que puedan dar una noción sobre la incidencia de los atributos en la frecuencia anual de siniestros. De esta manera, se presenta a continuación el gráfico de la frecuencia anual ponderada por departamento. La misma se calcula como el cociente entre el total de siniestros observados en el departamento y la exposición total del mismo. Se observa que Montevideo es el departamento con mayor frecuencia anual, seguido por Canelones y Maldonado.
+Se realizó un breve análisis exploratorio de datos utilizando para ello algunos gráficos que puedan dar una noción sobre la incidencia de los atributos en la frecuencia anual de siniestros. De esta manera, se presenta a continuación el gráfico de la frecuencia anual ponderada por departamento. La misma se calcula como el cociente entre el total de siniestros observados en el departamento y la exposición total del mismo. Se observa que Montevideo es el departamento con mayor frecuencia anual, seguido por Canelones y Maldonado.
 
 \begin{figure}[h]
 	\centering
@@ -91,7 +92,7 @@ Por último, se realiza el gráfico de la frecuencia anual ponderada y exposici�
 
 \subsection{Preprocesamiento: limpieza y transformación de variables}
 
-El proceso de preprocesamiento de datos aplicado consiste en la limpieza y transformación de los atributos de la base. Se realizó la detección de filas duplicadas y de valores faltantes. Para los valores faltantes, el criterio de imputación seleccionado fue: por la media para variables de naturaleza contìnua y por la moda para variables categóricas, asumiento que la no respuesta es generada al azar. Asimismo, se intentó detectar valores fueras del rango normal propio de la variable y valores atípicos calculando percentiles. También se revisó la estructura de los datos actuales y si es consistente con la naturaleza de la variable.
+El proceso de preprocesamiento de datos aplicado consiste en la limpieza y transformación de los atributos de la base. Se realizó la detección de filas duplicadas y de valores faltantes. Para los valores faltantes, el criterio de imputación seleccionado fue: por la media para variables de naturaleza contìnua y por la moda para variables categóricas si hubiera, asumiento que la no respuesta es generada al azar. Asimismo, se intentó detectar valores fueras del rango normal propio de la variable y valores atípicos calculando percentiles. También se revisó la estructura de los datos actuales y si es consistente con la naturaleza de la variable.
 
 Se corrobora entonces que cada fila corresponde a una póliza distinta (45.000 identificadores id poliza únicos y 0 filas duplicadas) y que los tipos de datos están definidos de forma razonable según la naturaleza de cada variable: enteros y flotantes para exposiciones, conteos, montos, características numéricas y kilómetros anuales, y cadenas de texto para las variables categóricas (combustible, uso, departamento y canal venta). En lon que respecta a valores faltantes los mismos se concentran en el atributo km anuales (7.409 nulos, un 16,46%).
 
@@ -138,7 +139,7 @@ Los algoritmos anteriores fueron comparados con los resultados de la implementac
 
 \section{Comparación y elección}
 
-Se comparan los resultados obtenidos en en train completo. No se tiene la columna numero de siniestros en el conjunto de testeo por lo que no es posible validar en test. A continuación se presenta el gráfico con el desvio de poisson obtenido en cada modelo, habiendo entrenado con la mejor configuración de hiperparámetros seleccionados mediante validación cruzada con 5 folds. Se observa que Gradient Boosting tuvo el mejor desempeño.
+Se comparan los resultados obtenidos en el train completo. No se tiene la columna numero de siniestros en el conjunto de testeo por lo que no es posible validar en test. A continuación se presenta el gráfico con el desvio de poisson obtenido en cada modelo, habiendo entrenado con la mejor configuración de hiperparámetros seleccionados mediante validación cruzada con 5 folds. Se observa que Gradient Boosting tuvo el mejor desempeño.
 
 \begin{figure}[h]
 	\centering
@@ -146,6 +147,16 @@ Se comparan los resultados obtenidos en en train completo. No se tiene la column
 	\caption{}
 	\label{fig:ejemplo5}
 \end{figure}
+
+Es importante destacar que Gradient Boosting también tiene el mejor desempeño si observamos el desvio de poisson en validación, ya que evaluar con el conjunto de entrenamiento no es buena práctica, lo correcto es realizarlo en el conjunto de testeo.
+
+\section{Prediccion}
+
+Se realiza la prediccion de la frecuencia en el conjunto de testeo. Es importante destacar que el modelo implementado no predice ceros y unos como un clasificador binario, sino que predice la frecuencia esperada promedio bajo la verosimilitud de Poisson.
+
+Bajo le modelo implementado la esperanza condicional de una tasa positiva nunca es exactamente cero: aunque una póliza tenga un riesgo muy bajo (por ejemplo, buen bonus-malus y baja densidad), el modelo le asigna una tasa esperada pequeña pero positiva que resume el riesgo promedio de ese perfil y no el evento puntual de que ocurra o no un siniestro en un año.
+
+En suma, si bien los datos observados son ceros y unos (o cocientes discretos) porque en un período dado ocurre o no un siniestro, las predicciones son esperanzas condicionales continuas que suavizan ese ruido y representan la tasa anual esperada de cada póliza.
 
 \section{Importancia de variables}
 
@@ -160,7 +171,7 @@ A continuación se presenta el gráfico con la importancia de variables por perm
 	\label{fig:ejemplo5}
 \end{figure}
 
-En el mismo se oobserva que los dos métodos coinciden en que 4 variables concentran la mayor parte del peso predictivo: bonus malus, densidad, potencia y edad del conductor. Por otro lado, las variables antiguedad, km aunales, uso y depto son las que explican menos. La variable departamento que a priori se podria pensar que es muy influyente, en este caso no resultó así lo cual puede estar explicado por el uso y la variable densidad. El departamente en si mismo no es importante pero si la densidad, ya que teóricamente se puede suponer que departamentos con mayor densidad tienen mas siniestros. Como la variable densidad reultó de gran importancia, la variable departamento no. Una vez que el modelo ya aprendió cómo varía la frecuencia con densidad (una variable continua con muchos puntos de corte finos), permutar departamento en validación altera poco el desvío de Poisson porque buena parte del efecto territorial ya está "cubierto" por densidad.
+En el mismo se oobserva que los dos métodos coinciden en que 4 variables concentran la mayor parte del peso predictivo: bonus malus, densidad, potencia y edad del conductor. Por otro lado, las variables antiguedad, km aunales, uso y depto son las que explican menos. La variable departamento que a priori se podria pensar que es muy influyente, en este caso no resultó así lo cual puede estar explicado por el uso de la variable densidad. El departamente en si mismo no es importante pero si la densidad, ya que teóricamente se puede suponer que departamentos con mayor densidad tienen mas siniestros. Como la variable densidad reultó de gran importancia, la variable departamento no. Una vez que el modelo ya aprendió cómo varía la frecuencia con densidad (una variable continua con muchos puntos de corte finos), permutar departamento en validación altera poco el desvío de Poisson porque buena parte del efecto territorial ya está "cubierto" por densidad.
 
 \section{Dependencia parcial}
 
@@ -179,10 +190,10 @@ Al analizar la dependencia parcial y las medidas de importancia de variables del
 
 \section{Conclusiones, limitaciones, y trabajos futuros}
 
-En conclusión, el modelo de Gradient Boosting bajo pérdida de Poisson y ponderación por exposición logró mejorar de manera consistente el desempeño frente al modelo de referencia y al resto de las alternativas evaluadas, capturando relaciones no lineales relevantes —especialmente a través del historial de bonus malus y de densidad— para estimar la frecuencia anual esperada de la cartera nueva. Como principales limitaciones del trabajo se destacan la presencia de valores faltantes en km anuales, cuya imputación puede atenuar parte de su capacidad explicativa real respecto de la exposición efectiva al tránsito, así como el solapamiento informativo entre departamento y densidad, que reduce el aporte marginal de la variable categórica cuando ya se incluye la densidad territorial y genera tamaños muestrales desiguales entre regiones. A futuro, sería valioso incorporar fuentes telemáticas o registros verificados de kilometraje para evitar la dependencia de imputaciones, explorar interacciones espaciales más finas o modelos aditivos generalizados (GAM) y redes neuronales tabulares que permitan imponer restricciones de monotonicidad actuarial (por ejemplo, en bonus malus), e integrar el modelo de frecuencia con un componente de severidad media para conformar una tarifa pura completa.
+En conclusión, el modelo de Gradient Boosting bajo pérdida de Poisson y ponderación por exposición logró mejorar de manera consistente el desempeño frente al modelo de referencia y al resto de las alternativas evaluadas, capturando relaciones no lineales relevantes —especialmente a través del historial de bonus malus y de densidad— para estimar la frecuencia anual esperada de la cartera nueva. Como principales limitaciones del trabajo se destacan la presencia de valores faltantes en km anuales, cuya imputación puede atenuar parte de su capacidad explicativa real respecto de la exposición efectiva al tránsito, así como el solapamiento informativo entre departamento y densidad, que reduce el aporte marginal de la variable categórica departamento cuando ya se incluye la densidad territorial y genera tamaños muestrales desiguales entre regiones. Para futuras investigaciones, sería valioso incorporar fuentes telemáticas o registros verificados de kilometraje para evitar la dependencia de imputaciones que pueden entorpecer el análisis o realizar imputación mediante algoritmos (por ejemplo ajustar un árbol con variable independiente km anuales, e imputar utilizando las predicciones), y explorar otro modelos como redes neuronales que tienen un fuerte poder predictivo. También resulta de interés integrar el modelo de frecuencia con un componente de severidad media para conformar una tarifa pura completa.
 
 El desarrollo de este trabajo se encuentra disponible de forma pública y reproducible en el siguiente 
-\ref{https://github.com/lcoudet/trabajo_MLActuarial}{repositorio de Github}
+\href{https://github.com/lcoudet/trabajo_MLActuarial}{repositorio de github}
 
 \section{Uso de Inteligencia Artificial}
 
